@@ -6,6 +6,10 @@ let updateInterval;
 document.addEventListener('DOMContentLoaded', function() {
     initializeApp();
     startStatusUpdates();
+    // 确保默认显示仪表盘
+    setTimeout(() => {
+        loadPage('dashboard');
+    }, 100);
 });
 
 // 初始化应用
@@ -60,33 +64,61 @@ function updateElement(id, value) {
 
 // 加载页面内容
 function loadPage(pageName) {
+    console.log('=== loadPage 开始 ===');
+    console.log('从页面:', currentPage, '切换到:', pageName);
+    
+    // 切换页面前先清理监控
+    if (currentPage === 'dashboard' && pageName !== 'dashboard') {
+        console.log('离开仪表盘，清理监控');
+        
+        // 清理图表更新定时器
+        if (window.chartUpdateInterval) {
+            clearInterval(window.chartUpdateInterval);
+            window.chartUpdateInterval = null;
+        }
+        
+        if (typeof stopRealTimeMonitor === 'function') {
+            stopRealTimeMonitor();
+        }
+    }
+    
     currentPage = pageName;
     updateNavigation(pageName);
     
     const contentArea = document.getElementById('content-area');
+    console.log('内容区域:', contentArea);
     
     switch(pageName) {
         case 'dashboard':
+            console.log('加载仪表盘页面');
             loadDashboard();
             break;
         case 'status':
+            console.log('加载状态页面');
             loadStatusPage();
             break;
         case 'network':
+            console.log('加载网络页面');
             loadNetworkPage();
             break;
         case 'params':
+            console.log('加载参数页面');
             loadParamsPage();
             break;
         case 'logs':
+            console.log('加载日志页面');
             loadLogsPage();
             break;
         case 'firmware':
+            console.log('加载固件页面');
             loadFirmwarePage();
             break;
         default:
+            console.log('默认加载仪表盘页面');
             loadDashboard();
     }
+    
+    console.log('=== loadPage 完成 ===');
 }
 
 // 更新导航状态

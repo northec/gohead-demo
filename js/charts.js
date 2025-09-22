@@ -2,21 +2,44 @@
 
 // 简单的图表实现（无需外部库）
 class SimpleChart {
-    constructor(containerId, options = {}) {
+    constructor(containerId, options) {
+        options = options || {};
         this.container = document.getElementById(containerId);
+        this.containerId = containerId;
         this.options = {
             width: options.width || 400,
             height: options.height || 200,
             maxDataPoints: options.maxDataPoints || 20,
             lineColor: options.lineColor || '#3498db',
-            fillColor: options.fillColor || 'rgba(52, 152, 219, 0.1)',
-            ...options
+            fillColor: options.fillColor || 'rgba(52, 152, 219, 0.1)'
         };
+        
+        // 合并其他选项
+        for (var key in options) {
+            if (options.hasOwnProperty(key)) {
+                this.options[key] = options[key];
+            }
+        }
+        
         this.data = [];
-        this.init();
+        
+        if (this.container) {
+            this.init();
+        } else {
+            console.error('图表容器未找到: ' + containerId);
+            throw new Error('Chart container not found: ' + containerId);
+        }
     }
 
     init() {
+        if (!this.container) {
+            console.error('图表容器不存在，无法初始化');
+            return;
+        }
+        
+        // 清空容器内容
+        this.container.innerHTML = '';
+        
         this.canvas = document.createElement('canvas');
         this.canvas.width = this.options.width;
         this.canvas.height = this.options.height;
@@ -24,10 +47,13 @@ class SimpleChart {
         this.canvas.style.height = 'auto';
         this.container.appendChild(this.canvas);
         this.ctx = this.canvas.getContext('2d');
+        
+        console.log('图表初始化成功: ' + this.containerId);
     }
 
-    addData(value, timestamp = Date.now()) {
-        this.data.push({ value, timestamp });
+    addData(value, timestamp) {
+        timestamp = timestamp || Date.now();
+        this.data.push({ value: value, timestamp: timestamp });
         if (this.data.length > this.options.maxDataPoints) {
             this.data.shift();
         }
@@ -136,24 +162,43 @@ class RealTimeMonitor {
     }
 
     init() {
-        // 创建图表容器
-        this.createChartContainers();
+        // 只初始化图表，不创建容器（容器由loadDashboard创建）
+        const cpuContainer = document.getElementById('cpu-chart');
+        const memoryContainer = document.getElementById('memory-chart');
         
-        // 初始化图表
-        this.charts.cpu = new SimpleChart('cpu-chart', {
-            lineColor: '#e74c3c',
-            fillColor: 'rgba(231, 76, 60, 0.1)'
-        });
+        console.log('RealTimeMonitor.init() - 容器检查: CPU=' + !!cpuContainer + ', Memory=' + !!memoryContainer);
         
-        this.charts.memory = new SimpleChart('memory-chart', {
-            lineColor: '#f39c12',
-            fillColor: 'rgba(243, 156, 18, 0.1)'
-        });
+        if (cpuContainer) {
+            try {
+                this.charts.cpu = new SimpleChart('cpu-chart', {
+                    lineColor: '#e74c3c',
+                    fillColor: 'rgba(231, 76, 60, 0.1)',
+                    width: 400,
+                    height: 150
+                });
+                console.log('CPU图表初始化成功');
+            } catch (error) {
+                console.error('CPU图表初始化失败:', error);
+            }
+        } else {
+            console.warn('CPU图表容器未找到');
+        }
         
-        this.charts.temperature = new SimpleChart('temp-chart', {
-            lineColor: '#9b59b6',
-            fillColor: 'rgba(155, 89, 182, 0.1)'
-        });
+        if (memoryContainer) {
+            try {
+                this.charts.memory = new SimpleChart('memory-chart', {
+                    lineColor: '#f39c12',
+                    fillColor: 'rgba(243, 156, 18, 0.1)',
+                    width: 400,
+                    height: 150
+                });
+                console.log('内存图表初始化成功');
+            } catch (error) {
+                console.error('内存图表初始化失败:', error);
+            }
+        } else {
+            console.warn('内存图表容器未找到');
+        }
     }
 
     createChartContainers() {
@@ -237,23 +282,30 @@ class RealTimeMonitor {
 // 全局监控实例
 let realTimeMonitor = null;
 
-// 在页面加载时初始化监控
-document.addEventListener('DOMContentLoaded', function() {
-    // 延迟初始化，确保其他组件已加载
-    setTimeout(() => {
-        if (currentPage === 'dashboard') {
-            initializeRealTimeMonitor();
-        }
-    }, 1000);
-});
+// 实时监控将由页面加载函数手动初始化
 
 // 初始化实时监控
 function initializeRealTimeMonitor() {
-    if (!realTimeMonitor) {
+    console.log('initializeRealTimeMonitor: 开始初始化');
+    
+    // 先停止现有监控
+    if (realTimeMonitor) {
+        console.log('initializeRealTimeMonitor: 停止现有监控');
+        realTimeMonitor.stop();
+        realTimeMonitor = null;
+    }
+    
+    try {
+        // 重新创建监控实例
+        console.log('initializeRealTimeMonitor: 创建新的监控实例');
         realTimeMonitor = new RealTimeMonitor();
         realTimeMonitor.init();
+        realTimeMonitor.start();
+        console.log('initializeRealTimeMonitor: 监控启动成功');
+    } catch (error) {
+        console.error('initializeRealTimeMonitor: 初始化失败', error);
+        throw error;
     }
-    realTimeMonitor.start();
 }
 
 // 停止实时监控
