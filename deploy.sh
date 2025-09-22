@@ -13,7 +13,7 @@ docker rm openwrt-demo 2>/dev/null || true
 
 echo ""
 echo "2. 构建OpenWrt镜像..."
-docker build -f Dockerfile.openwrt -t openwrt-goahead:latest .
+docker build -t openwrt-goahead:latest .
 
 if [ $? -ne 0 ]; then
     echo "❌ 镜像构建失败"

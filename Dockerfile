@@ -1,112 +1,103 @@
-# 多阶段构建：基于GoAhead的嵌入式设备管理后台
+# 可工作的OpenWrt模拟环境
+FROM alpine:3.18
 
-# 构建阶段
-FROM alpine:3.18 AS builder
-
-# 安装构建工具
+# 安装必要工具
 RUN apk add --no-cache \
-    curl \
     bash \
-    findutils
-
-# 创建工作目录
-WORKDIR /build
-
-# 复制源代码
-COPY . .
-
-# 验证文件完整性
-RUN find . -name "*.html" -o -name "*.css" -o -name "*.js" -o -name "*.cgi" | wc -l > /tmp/file_count && \
-    echo "文件数量: $(cat /tmp/file_count)"
-
-# 运行阶段
-FROM vulhub/goahead:5.1.4
-
-LABEL maintainer="Embedded Device Management Team" \
-      description="轻量化嵌入式设备Web管理后台" \
-      version="2.0.0" \
-      architecture="multi-arch" \
-      license="MIT"
-
-# 设置环境变量
-ENV TZ=Asia/Shanghai \
-    GOAHEAD_HOME=/var/www/goahead \
-    DEVICE_NAME="EmbeddedRouter-X1" \
-    WEB_PORT=80
-
-# 安装运行时依赖
-RUN apk add --no-cache \
     curl \
-    bash \
-    bc \
-    procps \
-    net-tools \
-    tzdata && \
-    cp /usr/share/zoneinfo/$TZ /etc/localtime && \
-    echo $TZ > /etc/timezone
+    busybox-extras \
+    lighttpd \
+    fcgi
 
-# 设置工作目录
-WORKDIR $GOAHEAD_HOME
+# 创建OpenWrt风格目录
+RUN mkdir -p /www/goahead /etc/config /tmp/sysinfo /var/log/lighttpd
 
-# 从构建阶段复制文件
-COPY --from=builder /build/index.html ./
-COPY --from=builder /build/css/ ./css/
-COPY --from=builder /build/js/ ./js/
-COPY --from=builder /build/cgi-bin/ ./cgi-bin/
-COPY --from=builder /build/README.md ./
+# 复制Web文件
+COPY index.html /www/goahead/
+COPY css/ /www/goahead/css/
+COPY js/ /www/goahead/js/
+COPY cgi-bin/ /www/goahead/cgi-bin/
 
-# 设置CGI脚本权限
-RUN chmod +x ./cgi-bin/*.cgi && \
-    chmod 755 ./cgi-bin/
+# 设置权限
+RUN chmod +x /www/goahead/cgi-bin/*.cgi
 
-# 创建必要的目录和文件
-RUN mkdir -p /tmp/logs /tmp/config /tmp/backup && \
-    touch /tmp/logs/system.log /tmp/logs/access.log && \
-    echo "# GoAhead嵌入式设备管理后台配置文件" > /tmp/config/device.conf && \
-    echo "DEVICE_NAME=$DEVICE_NAME" >> /tmp/config/device.conf && \
-    echo "WEB_PORT=$WEB_PORT" >> /tmp/config/device.conf && \
-    echo "TIMEZONE=$TZ" >> /tmp/config/device.conf
+# 创建OpenWrt系统信息
+RUN echo "OpenWrt x86_64 Container" > /tmp/sysinfo/model && \
+    echo "DISTRIB_ID='OpenWrt'" > /etc/openwrt_release && \
+    echo "DISTRIB_RELEASE='23.05.4'" >> /etc/openwrt_release && \
+    echo "DISTRIB_REVISION='r20134-5f15225c1e'" >> /etc/openwrt_release && \
+    echo "DISTRIB_TARGET='x86/64'" >> /etc/openwrt_release && \
+    echo "DISTRIB_ARCH='x86_64'" >> /etc/openwrt_release
 
-# 创建非root用户（安全最佳实践）
-RUN addgroup -g 1001 goahead && \
-    adduser -D -u 1001 -G goahead goahead && \
-    chown -R goahead:goahead $GOAHEAD_HOME /tmp/logs /tmp/config /tmp/backup
+# 创建UCI工具模拟
+RUN echo '#!/bin/sh' > /usr/bin/uci && \
+    echo 'case "$1" in' >> /usr/bin/uci && \
+    echo '  get)' >> /usr/bin/uci && \
+    echo '    case "$2" in' >> /usr/bin/uci && \
+    echo '      network.lan.ipaddr) echo "192.168.1.1" ;;' >> /usr/bin/uci && \
+    echo '      network.lan.netmask) echo "255.255.255.0" ;;' >> /usr/bin/uci && \
+    echo '      network.lan.proto) echo "static" ;;' >> /usr/bin/uci && \
+    echo '      dhcp.lan.start) echo "100" ;;' >> /usr/bin/uci && \
+    echo '      dhcp.lan.limit) echo "100" ;;' >> /usr/bin/uci && \
+    echo '      *) echo "unknown" ;;' >> /usr/bin/uci && \
+    echo '    esac ;;' >> /usr/bin/uci && \
+    echo '  set|commit) echo "OK" ;;' >> /usr/bin/uci && \
+    echo '  *) echo "Usage: uci get|set|commit" ;;' >> /usr/bin/uci && \
+    echo 'esac' >> /usr/bin/uci && \
+    chmod +x /usr/bin/uci
 
-# 健康检查
-HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
-    CMD curl -f http://localhost:$WEB_PORT/index.html || exit 1
+# 创建logread工具模拟
+RUN echo '#!/bin/sh' > /usr/bin/logread && \
+    echo 'echo "[$(date)] daemon.info: OpenWrt system started"' >> /usr/bin/logread && \
+    echo 'echo "[$(date)] kernel.info: Network interface eth0 up"' >> /usr/bin/logread && \
+    echo 'echo "[$(date)] daemon.info: DHCP server started"' >> /usr/bin/logread && \
+    echo 'echo "[$(date)] daemon.warn: High CPU usage detected"' >> /usr/bin/logread && \
+    chmod +x /usr/bin/logread
 
-# 暴露端口
-EXPOSE $WEB_PORT
+# 创建lighttpd配置文件
+RUN echo 'server.modules = (' > /etc/lighttpd/lighttpd.conf && \
+    echo '    "mod_cgi",' >> /etc/lighttpd/lighttpd.conf && \
+    echo '    "mod_alias",' >> /etc/lighttpd/lighttpd.conf && \
+    echo '    "mod_indexfile",' >> /etc/lighttpd/lighttpd.conf && \
+    echo '    "mod_staticfile"' >> /etc/lighttpd/lighttpd.conf && \
+    echo ')' >> /etc/lighttpd/lighttpd.conf && \
+    echo '' >> /etc/lighttpd/lighttpd.conf && \
+    echo 'server.document-root = "/www/goahead"' >> /etc/lighttpd/lighttpd.conf && \
+    echo 'server.port = 80' >> /etc/lighttpd/lighttpd.conf && \
+    echo 'server.bind = "0.0.0.0"' >> /etc/lighttpd/lighttpd.conf && \
+    echo 'server.errorlog = "/var/log/lighttpd/error.log"' >> /etc/lighttpd/lighttpd.conf && \
+    echo 'server.pid-file = "/var/run/lighttpd.pid"' >> /etc/lighttpd/lighttpd.conf && \
+    echo '' >> /etc/lighttpd/lighttpd.conf && \
+    echo 'index-file.names = ( "index.html" )' >> /etc/lighttpd/lighttpd.conf && \
+    echo '' >> /etc/lighttpd/lighttpd.conf && \
+    echo 'cgi.assign = ( ".cgi" => "" )' >> /etc/lighttpd/lighttpd.conf && \
+    echo 'alias.url = ( "/cgi-bin/" => "/www/goahead/cgi-bin/" )' >> /etc/lighttpd/lighttpd.conf && \
+    echo '' >> /etc/lighttpd/lighttpd.conf && \
+    echo 'mimetype.assign = (' >> /etc/lighttpd/lighttpd.conf && \
+    echo '    ".html" => "text/html",' >> /etc/lighttpd/lighttpd.conf && \
+    echo '    ".css"  => "text/css",' >> /etc/lighttpd/lighttpd.conf && \
+    echo '    ".js"   => "application/javascript",' >> /etc/lighttpd/lighttpd.conf && \
+    echo '    ".json" => "application/json"' >> /etc/lighttpd/lighttpd.conf && \
+    echo ')' >> /etc/lighttpd/lighttpd.conf
 
-# 切换到非root用户
-USER goahead
-
-# 启动脚本
-COPY --chown=goahead:goahead <<EOF /usr/local/bin/start.sh
+# 创建启动脚本
+COPY <<EOF /start.sh
 #!/bin/bash
-set -e
-
 echo "=========================================="
-echo "GoAhead 嵌入式设备管理后台启动中..."
+echo "OpenWrt Web管理界面启动中..."
 echo "=========================================="
-echo "设备名称: \$DEVICE_NAME"
-echo "Web端口: \$WEB_PORT"
-echo "时区: \$TZ"
-echo "工作目录: \$GOAHEAD_HOME"
-echo "启动时间: \$(date)"
+echo "操作系统: OpenWrt 23.05.4"
+echo "设备型号: \$(cat /tmp/sysinfo/model)"
+echo "Web服务器: Lighttpd (GoAhead兼容)"
+echo "访问地址: http://localhost:80"
 echo "=========================================="
-
-# 检查文件权限
-echo "检查CGI脚本权限..."
-find \$GOAHEAD_HOME/cgi-bin -name "*.cgi" -exec ls -la {} \;
-
-# 启动GoAhead
-echo "启动GoAhead Web服务器..."
-exec goahead -v --home \$GOAHEAD_HOME
+echo ""
+echo "启动Web服务器..."
+lighttpd -D -f /etc/lighttpd/lighttpd.conf
 EOF
 
-RUN chmod +x /usr/local/bin/start.sh
+RUN chmod +x /start.sh
 
-# 启动命令
-CMD ["/usr/local/bin/start.sh"]
+EXPOSE 80
+WORKDIR /www/goahead
+CMD ["/start.sh"]
