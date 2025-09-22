@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>嵌入式设备管理后台</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="container">
+        <!-- 顶部导航栏 -->
+        <header class="header">
+            <div class="logo">
+                <h1>设备管理后台</h1>
+            </div>
+            <div class="device-info">
+                <span id="device-name">设备型号: EmbeddedRouter-X1</span>
+                <span id="device-status" class="status-online">在线</span>
+            </div>
+        </header>
+
+        <!-- 侧边导航栏 -->
+        <nav class="sidebar">
+            <ul class="nav-menu">
+                <li class="nav-item active">
+                    <a href="#" onclick="loadPage('dashboard')" class="nav-link">
+                        <span class="nav-icon">📊</span>
+                        <span class="nav-text">仪表盘</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="#" onclick="loadPage('status')" class="nav-link">
+                        <span class="nav-icon">💻</span>
+                        <span class="nav-text">设备状态</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="#" onclick="loadPage('network')" class="nav-link">
+                        <span class="nav-icon">🌐</span>
+                        <span class="nav-text">网络配置</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="#" onclick="loadPage('params')" class="nav-link">
+                        <span class="nav-icon">⚙️</span>
+                        <span class="nav-text">参数管理</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="#" onclick="loadPage('logs')" class="nav-link">
+                        <span class="nav-icon">📋</span>
+                        <span class="nav-text">日志查询</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="#" onclick="loadPage('firmware')" class="nav-link">
+                        <span class="nav-icon">🔄</span>
+                        <span class="nav-text">固件升级</span>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+
+        <!-- 主内容区域 -->
+        <main class="main-content">
+            <div id="content-area">
+                <!-- 默认仪表盘内容 -->
+                <div class="dashboard">
+                    <h2>系统概览</h2>
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-icon">⚡</div>
+                            <div class="stat-info">
+                                <h3>CPU使用率</h3>
+                                <div class="stat-value" id="cpu-usage">15%</div>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon">💾</div>
+                            <div class="stat-info">
+                                <h3>内存使用率</h3>
+                                <div class="stat-value" id="memory-usage">32%</div>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon">🌡️</div>
+                            <div class="stat-info">
+                                <h3>设备温度</h3>
+                                <div class="stat-value" id="temperature">45°C</div>
+                            </div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-icon">🔌</div>
+                            <div class="stat-info">
+                                <h3>网络端口</h3>
+                                <div class="stat-value" id="active-ports">4/8</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="quick-actions">
+                        <h3>快速操作</h3>
+                        <div class="action-buttons">
+                            <button class="btn btn-primary" onclick="rebootDevice()">重启设备</button>
+                            <button class="btn btn-secondary" onclick="exportConfig()">导出配置</button>
+                            <button class="btn btn-warning" onclick="resetConfig()">恢复出厂设置</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script src="js/pages.js"></script>
+    <script src="js/charts.js"></script>
+</body>
+</html>

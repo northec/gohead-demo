@@ -1,0 +1,126 @@
+#!/bin/sh /etc/rc.common
+
+# OpenWrt init script for GoAhead Web Management Interface
+
+START=99
+STOP=10
+
+USE_PROCD=1
+PROG=/usr/sbin/goahead
+CONF_FILE=/etc/goahead/goahead.conf
+PID_FILE=/var/run/goahead-webui.pid
+
+validate_section() {
+	uci_validate_section goahead-webui service "${1}" \
+		'enabled:bool:1' \
+		'port:port:80' \
+		'document_root:string:/www/goahead' \
+		'log_level:range(0,5):2'
+}
+
+start_service() {
+	local enabled port document_root log_level
+	
+	validate_section service || {
+		echo "validation failed"
+		return 1
+	}
+	
+	[ "$enabled" = "1" ] || {
+		echo "GoAhead WebUI is disabled"
+		return 1
+	}
+	
+	# 创建必要的目录
+	mkdir -p /tmp/goahead/logs
+	mkdir -p /tmp/goahead/config
+	mkdir -p /tmp/goahead/backup
+	
+	# 设置CGI脚本权限
+	chmod +x /www/goahead/cgi-bin/*.cgi 2>/dev/null
+	
+	# 生成配置文件
+	cat > $CONF_FILE << EOF
+# GoAhead Configuration for OpenWrt
+ServerRoot $document_root
+Listen $port
+DocumentRoot $document_root
+
+# CGI Configuration
+ScriptAlias /cgi-bin/ $document_root/cgi-bin/
+AddHandler cgi-script .cgi
+
+# Security Settings
+ServerTokens ProductOnly
+LimitRequestBody 10485760
+LimitProcesses 10
+LimitMemory 8M
+
+# Logging
+ErrorLog /tmp/goahead/logs/error.log
+AccessLog /tmp/goahead/logs/access.log
+LogLevel $log_level
+
+# MIME Types
+AddType text/html .html .htm
+AddType text/css .css
+AddType application/javascript .js
+AddType application/json .json
+AddType image/png .png
+AddType image/jpeg .jpg .jpeg
+AddType image/gif .gif
+AddType image/svg+xml .svg
+
+# Cache Control
+ExpiresActive On
+ExpiresByType text/css "access plus 1 day"
+ExpiresByType application/javascript "access plus 1 day"
+ExpiresByType image/png "access plus 1 week"
+ExpiresByType image/jpeg "access plus 1 week"
+
+# Directory Settings
+DirectoryIndex index.html
+EOF
+
+	procd_open_instance goahead-webui
+	procd_set_param command $PROG --config $CONF_FILE
+	procd_set_param pidfile $PID_FILE
+	procd_set_param respawn ${respawn_threshold:-3600} ${respawn_timeout:-5} ${respawn_retry:-5}
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_set_param user nobody
+	procd_set_param limits core="unlimited"
+	procd_set_param limits nofile="4096 4096"
+	procd_close_instance
+	
+	# 设置LED指示（如果支持）
+	if [ -d /sys/class/leds ]; then
+		for led in /sys/class/leds/*/trigger; do
+			if [ -f "$led" ] && grep -q "heartbeat" "$led"; then
+				echo "heartbeat" > "$led"
+				break
+			fi
+		done
+	fi
+	
+	logger -t goahead-webui "GoAhead Web Management Interface started on port $port"
+}
+
+stop_service() {
+	logger -t goahead-webui "GoAhead Web Management Interface stopped"
+}
+
+reload_service() {
+	stop
+	start
+}
+
+service_triggers() {
+	procd_add_reload_trigger "goahead-webui"
+}
+
+boot() {
+	# 延迟启动，等待网络就绪
+	sleep 10
+	start
+}

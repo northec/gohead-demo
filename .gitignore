@@ -1,0 +1,39 @@
+# Docker
+.dockerignore
+
+# Logs
+*.log
+logs/
+openwrt-logs/
+
+# Build artifacts
+build/
+dist/
+*.tar.gz
+*.zip
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Node modules (if any)
+node_modules/
+
+# Environment files
+.env
+.env.local
+
+# Backup files
+*.bak
+*~

@@ -1,0 +1,117 @@
+version: '3.8'
+
+services:
+  openwrt-webui:
+    build:
+      context: .
+      dockerfile: Dockerfile.openwrt
+    image: openwrt-goahead-webui:latest
+    container_name: openwrt-webui-demo
+    hostname: openwrt-router
+    ports:
+      - "8080:80"
+    environment:
+      - TZ=Asia/Shanghai
+      - OPENWRT_VERSION=22.03.5
+      - DEVICE_NAME=OpenWrt-Demo-Router
+    volumes:
+      # 持久化UCI配置
+      - openwrt_config:/etc/config
+      # 持久化日志
+      - openwrt_logs:/tmp/goahead/logs
+      # 开发模式：挂载源码（可选）
+      # - ./:/www/goahead
+    networks:
+      - openwrt_network
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+      - SYS_ADMIN
+    devices:
+      - /dev/net/tun
+    privileged: false
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/index.html"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+        reservations:
+          cpus: '0.1'
+          memory: 64M
+    labels:
+      - "project=openwrt-goahead-webui"
+      - "environment=development"
+      - "version=2.0.0"
+      - "openwrt.version=22.03.5"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # 可选：OpenWrt构建环境
+  openwrt-builder:
+    image: openwrt/sdk:x86-64-22.03.5
+    container_name: openwrt-builder
+    volumes:
+      - ./openwrt:/home/build/openwrt/package/goahead-webui
+      - openwrt_build:/home/build/openwrt
+    working_dir: /home/build/openwrt
+    command: >
+      sh -c "
+        echo 'OpenWrt SDK构建环境就绪';
+        echo '使用方法:';
+        echo '  docker exec -it openwrt-builder bash';
+        echo '  make package/goahead-webui/compile';
+        tail -f /dev/null
+      "
+    profiles:
+      - builder
+    networks:
+      - openwrt_network
+
+  # 可选：网络测试工具
+  network-tools:
+    image: nicolaka/netshoot
+    container_name: openwrt-nettools
+    command: sleep infinity
+    networks:
+      - openwrt_network
+    profiles:
+      - tools
+    cap_add:
+      - NET_ADMIN
+
+volumes:
+  openwrt_config:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ./openwrt-config
+  openwrt_logs:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ./openwrt-logs
+  openwrt_build:
+    driver: local
+
+networks:
+  openwrt_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/16
+          gateway: 172.30.0.1
+    labels:
+      - "project=openwrt-goahead-webui"

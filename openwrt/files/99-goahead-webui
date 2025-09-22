@@ -1,0 +1,35 @@
+#!/bin/sh
+
+# UCI defaults for GoAhead Web Management Interface
+
+# 设置默认配置
+uci -q batch << EOF
+set goahead-webui.service=service
+set goahead-webui.service.enabled='1'
+set goahead-webui.service.port='80'
+set goahead-webui.service.document_root='/www/goahead'
+set goahead-webui.service.log_level='2'
+
+set goahead-webui.security=security
+set goahead-webui.security.enable_auth='0'
+set goahead-webui.security.session_timeout='3600'
+
+set goahead-webui.features=features
+set goahead-webui.features.enable_monitoring='1'
+set goahead-webui.features.enable_network_config='1'
+set goahead-webui.features.enable_system_config='1'
+
+set goahead-webui.appearance=appearance
+set goahead-webui.appearance.device_name='OpenWrt Router'
+set goahead-webui.appearance.language='zh_CN'
+
+commit goahead-webui
+EOF
+
+# 创建符号链接（如果需要）
+[ ! -L /www/index.html ] && ln -sf /www/goahead/index.html /www/index.html
+
+# 设置权限
+chmod 755 /www/goahead/cgi-bin/*.cgi 2>/dev/null
+
+exit 0
