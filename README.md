@@ -84,7 +84,7 @@
 使用简化的部署脚本：
 ```bash
 # 克隆项目
-git clone https://github.com/your-username/gohead-demo.git
+git clone https://github.com/northec/gohead-demo.git
 cd gohead-demo
 
 # 一键部署OpenWrt环境
